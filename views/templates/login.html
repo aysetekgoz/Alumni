@@ -198,6 +198,13 @@
             </div>
             {% endif %}
 
+            {% if message %}
+            <div class="alert-info" style="background: #ecfdf5; border-color: #a7f3d0; color: #065f46;">
+                <span>✅</span>
+                <span>{{ message }}</span>
+            </div>
+            {% endif %}
+
             <div class="alert-info">
                 <span>ℹ️</span>
                 <span>
@@ -220,7 +227,7 @@
             </form>
 
             <div class="gate-footer">
-                Hesabınız yok mu? <a href="/register">Kayıt Ol →</a>
+                <a href="/forgot-password">Şifremi Unuttum?</a> · Hesabınız yok mu? <a href="/register">Kayıt Ol →</a>
             </div>
         </div>
     </div>

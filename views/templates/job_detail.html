@@ -13,6 +13,8 @@
 </section>
 {% endblock %}
 {% block content %}
+{% set current_user = request.state.current_user if request and request.state and request.state.current_user else None %}
+{% set can_view_applicants = current_user and (current_user.role == 'admin' or job.posted_by == current_user.id) %}
 
 <div class="form-card" style="margin-bottom:2rem;">
     <h2>📄 İlan Açıklaması</h2>
@@ -31,6 +33,14 @@
         <h2>📨 Bu İlana Başvur</h2>
         {% if job.is_active %}
         <form method="POST" action="/jobs/{{ job.id }}/apply">
+            {% if current_user %}
+            <input type="hidden" name="user_id" value="{{ current_user.id }}">
+            <div class="form-grid">
+                <div class="form-group full">
+                    <label>Başvuran</label>
+                    <input type="text" value="{{ current_user.first_name }} {{ current_user.last_name }} ({{ current_user.email }})" readonly>
+                </div>
+            {% else %}
             <div class="form-grid">
                 <div class="form-group">
                     <label for="user_id">Başvuran Mezun</label>
@@ -41,18 +51,46 @@
                         {% endfor %}
                     </select>
                 </div>
+            {% endif %}
                 <div class="form-group full">
-                    <label for="cover_letter">Ön Yazı (opsiyonel)</label>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.25rem;">
+                        <label for="cover_letter">Ön Yazı (opsiyonel)</label>
+                        <button type="button" id="aiCoverBtn" onclick="generateAiCoverLetter()" style="padding:0.35rem 0.75rem; border:1px solid #bfd2c9; border-radius:8px; background:#ecfdf5; color:#004d34; font-size:0.8rem; font-weight:600; cursor:pointer;">✨ AI ile Ön Yazı Oluştur</button>
+                    </div>
                     <textarea id="cover_letter" name="cover_letter" rows="4" placeholder="Kendinizi kısaca tanıtın..."></textarea>
                 </div>
             </div>
             <button type="submit" class="btn-submit">Başvuruyu Gönder</button>
         </form>
+        <script>
+        async function generateAiCoverLetter() {
+            const btn = document.getElementById('aiCoverBtn');
+            const box = document.getElementById('cover_letter');
+            btn.disabled = true;
+            btn.textContent = '⏳ Oluşturuluyor...';
+            try {
+                const res = await fetch('/api/ai/cover-letter', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ job_id: {{ job.id }} })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Hata oluştu');
+                box.value = data.text;
+            } catch (err) {
+                alert('AI ön yazı oluşturulamadı: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '✨ AI ile Ön Yazı Oluştur';
+            }
+        }
+        </script>
         {% else %}
         <div class="empty-state">Bu ilan artık başvuruya kapalı.</div>
         {% endif %}
     </div>
 
+    {% if can_view_applicants %}
     <div>
         <div class="list-header"><h2>👥 Gelen Başvurular ({{ applications|length }})</h2></div>
         {% if applications %}
@@ -75,6 +113,7 @@
         <div class="empty-state">Henüz başvuru yok.</div>
         {% endif %}
     </div>
+    {% endif %}
 </div>
 
 <p style="margin-top:2rem;"><a class="btn-submit" href="/jobs">← İlanlara Dön</a></p>

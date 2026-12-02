@@ -121,10 +121,17 @@
 </style>
 
 {% if message %}
+{% if message.startswith('Hata:') %}
+<div class="alert-success" style="background: #fef2f2; color: #991b1b; border-color: #fecaca;">
+    <span>⚠️</span>
+    <span>{{ message }}</span>
+</div>
+{% else %}
 <div class="alert-success">
     <span>✅</span>
     <span>{{ message }}</span>
 </div>
+{% endif %}
 {% endif %}
 
 <div class="stats-row">
@@ -144,6 +151,27 @@
         <div class="stat-label">Başvurular</div>
         <div class="stat-value">{{ applications|length }}</div>
     </div>
+</div>
+
+<div class="admin-section">
+    <h2>📧 Mailtrap Test E-postası Gönder</h2>
+    <form method="POST" action="/admin/mail/test">
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="mail_to_email">Alıcı E-Posta</label>
+                <input type="email" id="mail_to_email" name="to_email" required value="{{ current_user.email }}" placeholder="ornek@gmail.com">
+            </div>
+            <div class="form-group">
+                <label for="mail_subject">Konu</label>
+                <input type="text" id="mail_subject" name="subject" required value="Alumni Tracking System - Admin Panel Mail Test">
+            </div>
+            <div class="form-group" style="grid-column: 1 / -1;">
+                <label for="mail_message">Mesaj</label>
+                <input type="text" id="mail_message" name="message" required value="Admin panelinden Mailtrap SMTP servisi üzerinden gönderilen test e-postası.">
+            </div>
+        </div>
+        <button type="submit" class="btn-submit" style="margin-top: 0.75rem;">Test E-postası Gönder</button>
+    </form>
 </div>
 
 <div class="admin-section">

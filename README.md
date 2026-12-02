@@ -13,9 +13,9 @@ This project is an **Alumni Tracking System** developed for the Web Programming 
 * **Templating (View):** Jinja2 HTML Templates
 * **Containerization:** Docker & Docker Compose
 
-## MVC + Middleware Architecture
+## MVC + Middleware & Service Architecture
 
-The application adopts the **Model-View-Controller (MVC)** architectural design pattern combined with a **Guardian & Logger Middleware** pipeline to ensure separation of concerns, observability, error resilience, and maintainability:
+The application adopts the **Model-View-Controller (MVC)** architectural design pattern combined with a **Guardian & Logger Middleware** pipeline and a **Service Layer** for external (**Out Services**) integrations such as **Mailing (Mailtrap.io)** to ensure separation of concerns, observability, error resilience, and maintainability:
 
 ```mermaid
 flowchart TD
@@ -29,6 +29,17 @@ flowchart TD
 
     subgraph ControllerLayer ["Controller Layer (controllers/)"]
         Router["Controllers & Routers<br/>• UserController & ApiUserController<br/>• AnnouncementController & ApiAnnouncementController<br/>• JobController & ApiJobPostingController<br/>• ApiApplicationController"]
+    end
+
+    subgraph ServiceLayer ["Service Layer (services/)"]
+        MailService["MailService<br/>• Email composition & template rendering<br/>• Decouples internal layers from external mailers"]
+        AIService["AIService<br/>• Cover letters, job/announcement drafts & Q&A<br/>• Context-aware Alumni AI assistant"]
+        AuthService["AuthService (Planned)<br/>• University domain verification & approval queue"]
+    end
+
+    subgraph OutServices ["Out Services (External Integrations)"]
+        Mailing["Mailing Service (Mailtrap.io SMTP)<br/>• Sandbox email testing & transactional delivery"]
+        GeminiAI["AI Service (Google Gemini API)<br/>• Generative AI content & assistant responses"]
     end
 
     subgraph ModelLayer ["Model Layer (models/ & database/)"]
@@ -49,8 +60,11 @@ flowchart TD
     Router -->|"3. Validates & queries"| Schemas
     Schemas -->|"4. ORM operations"| Storage
     Storage -->|"5. Returns state"| Router
-    Router -->|"6. Renders view"| ViewLayer
-    ViewLayer -->|"7. HTTP Response (HTML/JSON)"| Client
+    Router <-->|"6. Calls service layer"| ServiceLayer
+    ServiceLayer <-->|"7a. Outbound SMTP / API"| Mailing
+    ServiceLayer <-->|"7b. Outbound HTTPS REST"| GeminiAI
+    Router -->|"8. Renders view"| ViewLayer
+    ViewLayer -->|"9. HTTP Response (HTML/JSON)"| Client
 ```
 
 ---
@@ -100,6 +114,15 @@ The **View** layer formats and presents data to clients and users:
   * `ApiAnnouncementController` (`/api/announcements`)
   * `ApiJobPostingController` (`/api/job-postings` and `/api/users/{user_id}/job-postings`)
   * `ApiApplicationController` (`/api/applications`, `/api/users/{user_id}/applications`, `/api/job-postings/{job_id}/applications`)
+
+### 4. Service Layer & Out Services (`services/` → Mailing)
+
+To keep internal application layers (`controllers/`, `models/`, `middlewares/`) decoupled from external providers (**Out Services**), outbound integrations are isolated inside the **Service Layer**:
+
+* **Internal Layers ↔ Service Layer (`services/`):** Controllers invoke service functions instead of embedding SMTP or third-party SDK logic directly in route handlers.
+* **Service Layer ↔ Out Services (`Mailing`):**
+  * **`MailService` (`services/mail_service.py` — planned):** Formats and dispatches transactional emails (registration verification, password reset, application notifications) to an external mailing provider.
+  * **External Provider (`Mailtrap.io`):** Used as the development SMTP sandbox so outgoing emails can be safely captured and inspected without sending to real user inboxes.
 
 ---
 
@@ -198,6 +221,11 @@ Alumni/
 │   ├── announcement.py
 │   ├── job_posting.py
 │   └── application.py
+├── services/                                # Service layer: External/Out Services integration
+│   ├── __init__.py
+│   ├── mail_service.py                      # Outbound mailing service (Mailtrap.io SMTP)
+│   ├── ai_service.py                        # Outbound AI assistant service (Google Gemini API)
+│   └── auth_service.py                      # University email verification & approval workflow (planned)
 ├── database/                                # Database engine, session, ORM tables, factories & seed
 │   ├── __init__.py
 │   ├── session.py
@@ -290,6 +318,14 @@ Copy-Item .env.example .env
 | `POSTGRES_USER` | PostgreSQL username |
 | `POSTGRES_PASSWORD` | PostgreSQL password |
 | `POSTGRES_DB` | Database name |
+| `MAIL_HOST` | Outgoing SMTP host (e.g. `sandbox.smtp.mailtrap.io`) |
+| `MAIL_PORT` | Outgoing SMTP port (e.g. `2525` or `587`) |
+| `MAIL_USERNAME` | Mailtrap inbox SMTP username |
+| `MAIL_PASSWORD` | Mailtrap inbox SMTP password |
+| `MAIL_FROM` | Default sender email address |
+| `MAIL_REDIRECT` | Optional development catch-all address to redirect all outgoing emails |
+| `GEMINI_API_KEY` | Google Gemini API key (stored only in `.env`, ignored by Git) |
+| `GEMINI_MODEL` | Gemini model name (e.g. `gemini-3.5-flash-lite`) |
 
 ---
 

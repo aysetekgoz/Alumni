@@ -268,6 +268,24 @@ class User:
             return _row_to_dict(row)
 
     @classmethod
+    def get_password_hash(cls, user_id: int) -> Optional[str]:
+        """Returns the stored password hash for a user ID (used for reset-token signing)."""
+        with session_scope() as session:
+            row = session.get(UserTable, user_id)
+            return row.password_hash if row is not None else None
+
+    @classmethod
+    def update_password(cls, user_id: int, new_password: str) -> Optional[Dict[str, Any]]:
+        """Updates a user's password hash safely."""
+        with session_scope() as session:
+            row = session.get(UserTable, user_id)
+            if row is None:
+                return None
+            row.password_hash = hash_password(new_password)
+            session.flush()
+            return _row_to_dict(row)
+
+    @classmethod
     def delete(cls, user_id: int) -> Optional[Dict[str, Any]]:
         """
         [D - Delete] Removes a user record by ID from storage.

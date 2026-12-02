@@ -1,3 +1,4 @@
+from html import escape
 from urllib.parse import parse_qs, quote
 from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -6,6 +7,7 @@ from models.announcement import Announcement
 from models.application import Application
 from models.job_posting import JobPosting
 from models.user import User
+from services import send_email
 from views.announcement_view import templates
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
@@ -173,3 +175,38 @@ def admin_delete_application(application_id: int, request: Request):
     if not deleted:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Başvuru bulunamadı")
     return _redirect_admin(f"Başvuru #{application_id} silindi.")
+
+
+@router.post("/mail/test", summary="Admin: Mailtrap Test E-postası Gönder")
+async def admin_send_test_mail(request: Request):
+    _require_admin(request)
+    parsed = parse_qs((await request.body()).decode("utf-8"))
+
+    to_email = parsed.get("to_email", [""])[0].strip()
+    subject = parsed.get("subject", [""])[0].strip()
+    message = parsed.get("message", [""])[0].strip()
+
+    if not all([to_email, subject, message]):
+        return _redirect_admin("Hata: Alıcı e-posta, konu ve mesaj alanları zorunludur.")
+
+    html_body = f"""
+    <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 10px;">
+        <h3 style="color: #004d34; margin-top: 0;">{escape(subject)}</h3>
+        <p style="color: #334155; line-height: 1.6;">{escape(message)}</p>
+        <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 16px 0;" />
+        <p style="color: #64748b; font-size: 12px; margin-bottom: 0;">
+            Alumni Tracking System · Admin Panel → Service Layer (Mailtrap.io)
+        </p>
+    </div>
+    """
+    try:
+        send_email(
+            to_email=to_email,
+            subject=subject,
+            html_body=html_body,
+            text_body=message,
+        )
+    except Exception as exc:
+        return _redirect_admin(f"Hata: Test e-postası gönderilemedi ({exc})")
+
+    return _redirect_admin(f"Test e-postası başarıyla gönderildi → {to_email}")

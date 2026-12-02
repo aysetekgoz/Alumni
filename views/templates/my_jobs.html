@@ -82,12 +82,46 @@
                     <input type="url" id="application_url" name="application_url" placeholder="https://...">
                 </div>
                 <div class="form-group" style="grid-column: 1 / -1;">
-                    <label for="description">Açıklama (Opsiyonel)</label>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.25rem;">
+                        <label for="description">Açıklama (Opsiyonel)</label>
+                        <button type="button" id="aiJobBtn" onclick="generateAiJobDesc()" style="padding:0.35rem 0.75rem; border:1px solid #bfd2c9; border-radius:8px; background:#ecfdf5; color:#004d34; font-size:0.8rem; font-weight:600; cursor:pointer;">✨ AI ile Açıklama Oluştur</button>
+                    </div>
                     <textarea id="description" name="description" rows="3" placeholder="Pozisyon detayları..."></textarea>
                 </div>
             </div>
             <button type="submit" class="btn-submit">İlanı Yayınla</button>
         </form>
+        <script>
+        async function generateAiJobDesc() {
+            const title = document.getElementById('title').value.trim();
+            const company = document.getElementById('company').value.trim();
+            const city = (document.getElementById('city')?.value || '').trim();
+            const employment_type = (document.getElementById('employment_type')?.value || '').trim();
+            if (!title || !company) {
+                alert('Önce İlan Başlığı ve Şirket/Kurum alanlarını doldurun.');
+                return;
+            }
+            const btn = document.getElementById('aiJobBtn');
+            const box = document.getElementById('description');
+            btn.disabled = true;
+            btn.textContent = '⏳ Oluşturuluyor...';
+            try {
+                const res = await fetch('/api/ai/job-description', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ title, company, city, employment_type })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Hata oluştu');
+                box.value = data.text;
+            } catch (err) {
+                alert('AI açıklama oluşturulamadı: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '✨ AI ile Açıklama Oluştur';
+            }
+        }
+        </script>
     </div>
 
     <div>

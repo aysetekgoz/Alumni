@@ -20,6 +20,8 @@ from .api_application_controller import (
     user_nested_router as api_user_application_router,
     job_nested_router as api_job_posting_application_router,
 )
+from .api_mail_controller import router as api_mail_router
+from .api_ai_controller import router as api_ai_router
 
 __all__ = [
     "UserController",
@@ -42,5 +44,7 @@ __all__ = [
     "api_application_router",
     "api_user_application_router",
     "api_job_posting_application_router",
+    "api_mail_router",
+    "api_ai_router",
 ]
 

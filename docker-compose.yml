@@ -6,6 +6,8 @@ services:
       - "8000:8000"
     volumes:
       - .:/app
+    env_file:
+      - .env
     environment:
       - PYTHONUNBUFFERED=1
       - DATABASE_URL=postgresql+psycopg2://${POSTGRES_USER:-alumni}:${POSTGRES_PASSWORD:-alumni_pass}@db:5432/${POSTGRES_DB:-alumni_db}

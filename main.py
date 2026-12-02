@@ -31,6 +31,8 @@ from controllers import (
     api_application_router,
     api_user_application_router,
     api_job_posting_application_router,
+    api_mail_router,
+    api_ai_router,
 )
 
 tags_metadata = [
@@ -85,6 +87,14 @@ tags_metadata = [
     {
         "name": "ApiJobPostingApplication",
         "description": "İç içe (nested) rotalar: /api/job-postings/{job_id}/applications.",
+    },
+    {
+        "name": "ApiMail",
+        "description": "Mailtrap SMTP üzerinden e-posta gönderimi (/api/mail/test).",
+    },
+    {
+        "name": "ApiAI",
+        "description": "Google Gemini AI servisi (/api/ai/cover-letter, /job-description, /announcement, /ask).",
     },
     {
         "name": "system",
@@ -1001,6 +1011,8 @@ app.include_router(api_user_job_posting_router)
 app.include_router(api_application_router)
 app.include_router(api_user_application_router)
 app.include_router(api_job_posting_application_router)
+app.include_router(api_mail_router)
+app.include_router(api_ai_router)
 
 # Geriye dönük uyumluluk ve doğrudan kullanım için Controller fonksiyon referansları
 create_user = ApiUserController.create

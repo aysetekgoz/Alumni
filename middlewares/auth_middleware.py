@@ -22,6 +22,8 @@ class AuthMiddleware(BaseHTTPMiddleware):
         "/register",
         "/login",
         "/logout",
+        "/forgot-password",
+        "/reset-password",
         "/404",
         "/api/health",
         "/api/swagger",

@@ -98,7 +98,7 @@
     ('/announcements', 'Duyurular', ('admin', 'staff', 'academic', 'alumni', 'student'), path.startswith('/announcements')),
     ('/jobs', 'İş İlanları', ('admin', 'staff', 'academic', 'alumni', 'student'), path.startswith('/jobs')),
     ('/my-jobs', 'İlanlarım', ('admin', 'staff', 'academic', 'alumni'), path.startswith('/my-jobs')),
-    ('/applications', 'Başvurular', ('admin', 'staff', 'academic', 'alumni', 'student'), path.startswith('/applications')),
+    ('/applications', 'Başvurular', ('admin',), path.startswith('/applications')),
     ('/my-applications', 'Başvurularım', ('admin', 'alumni', 'student'), path.startswith('/my-applications')),
     ('/profile', 'Profilim', ('admin', 'staff', 'academic', 'alumni', 'student'), path.startswith('/profile')),
     ('/about', 'Hakkında', ('admin', 'staff', 'academic', 'alumni', 'student'), path.startswith('/about')),

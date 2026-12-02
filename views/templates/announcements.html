@@ -28,12 +28,43 @@
                     <input type="text" id="author" name="author" required placeholder="Örn: Ayşe Tekgöz">
                 </div>
                 <div class="form-group full">
-                    <label for="content">İçerik</label>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.25rem;">
+                        <label for="content">İçerik</label>
+                        <button type="button" id="aiAnnBtn" onclick="generateAiAnnouncement()" style="padding:0.35rem 0.75rem; border:1px solid #bfd2c9; border-radius:8px; background:#ecfdf5; color:#004d34; font-size:0.8rem; font-weight:600; cursor:pointer;">✨ AI ile Duyuru Taslağı Oluştur</button>
+                    </div>
                     <textarea id="content" name="content" rows="4" required placeholder="Duyuru metni..."></textarea>
                 </div>
             </div>
             <button type="submit" class="btn-submit">Kaydet ve Listeye Ekle</button>
         </form>
+        <script>
+        async function generateAiAnnouncement() {
+            const topic = document.getElementById('title').value.trim();
+            if (!topic) {
+                alert('Önce Duyuru Başlığı alanına bir konu yazın.');
+                return;
+            }
+            const btn = document.getElementById('aiAnnBtn');
+            const box = document.getElementById('content');
+            btn.disabled = true;
+            btn.textContent = '⏳ Oluşturuluyor...';
+            try {
+                const res = await fetch('/api/ai/announcement', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ topic })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Hata oluştu');
+                box.value = data.text;
+            } catch (err) {
+                alert('AI duyuru taslağı oluşturulamadı: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '✨ AI ile Duyuru Taslağı Oluştur';
+            }
+        }
+        </script>
     </div>
 
     <div>

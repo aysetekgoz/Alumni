@@ -83,19 +83,23 @@ class JobController:
         return RedirectResponse(f"/jobs/{job_id}", status_code=status.HTTP_303_SEE_OTHER)
 
     @classmethod
-    def applications(cls, request: Request) -> HTMLResponse:
+    def applications(cls, request: Request) -> HTMLResponse | RedirectResponse:
+        current_user = getattr(request.state, "current_user", None)
+        if not current_user or current_user.get("role") != "admin":
+            return RedirectResponse("/my-applications", status_code=status.HTTP_302_FOUND)
         jobs = {j["id"]: j for j in JobPosting.get_all()}
         users = {u["id"]: u for u in User.get_all()}
         return JobView.render_applications(request, Application.get_all(), jobs, users)
 
 
-@router.get("/jobs", summary="İş ilanları listesi + ilan ekleme formu", response_class=HTMLResponse)
+@router.get("/jobs", summary="İş ilanları listesi", response_class=HTMLResponse)
 def list_jobs(request: Request):
     return JobController.index(request)
 
 
 @router.post("/jobs", summary="İş ilanı oluştur", status_code=status.HTTP_303_SEE_OTHER)
 def create_job(
+    request: Request,
     title: str = Form(..., max_length=120),
     company: str = Form(...),
     city: Optional[str] = Form(None),
@@ -104,7 +108,14 @@ def create_job(
     employment_type: str = Form("full_time"),
     posted_by: Optional[str] = Form(None),
 ):
-    return JobController.create(title, company, city, description, application_url, employment_type, posted_by)
+    current_user = getattr(request.state, "current_user", None)
+    if current_user and current_user.get("role") == "student":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Öğrenciler yeni iş ilanı yayınlayamaz.",
+        )
+    effective_posted_by = posted_by or (str(current_user["id"]) if current_user else None)
+    return JobController.create(title, company, city, description, application_url, employment_type, effective_posted_by)
 
 
 @router.get("/jobs/{job_id}", summary="İlan detayı + başvuru formu", response_class=HTMLResponse)
@@ -113,28 +124,47 @@ def show_job(request: Request, job_id: int):
 
 
 @router.post("/jobs/{job_id}/apply", summary="İlana başvur", status_code=status.HTTP_303_SEE_OTHER)
-def apply_job(job_id: int, user_id: int = Form(...), cover_letter: Optional[str] = Form(None)):
-    return JobController.apply(job_id, user_id, cover_letter)
+def apply_job(
+    request: Request,
+    job_id: int,
+    user_id: int = Form(...),
+    cover_letter: Optional[str] = Form(None),
+):
+    current_user = getattr(request.state, "current_user", None)
+    effective_user_id = current_user["id"] if current_user else user_id
+    JobController.apply(job_id, effective_user_id, cover_letter)
+    return RedirectResponse("/my-applications", status_code=status.HTTP_303_SEE_OTHER)
 
 
-@router.get("/applications", summary="Başvurular listesi + başvuru formu", response_class=HTMLResponse)
+@router.get("/applications", summary="Başvurular listesi (Admin)", response_class=HTMLResponse)
 def list_applications(request: Request):
     return JobController.applications(request)
 
 
-@router.post("/applications", summary="Başvuru oluştur", status_code=status.HTTP_303_SEE_OTHER)
+@router.post("/applications", summary="Başvuru oluştur (Admin)", status_code=status.HTTP_303_SEE_OTHER)
 def create_application(
+    request: Request,
     job_posting_id: int = Form(...),
     user_id: int = Form(...),
     cover_letter: Optional[str] = Form(None),
 ):
+    current_user = getattr(request.state, "current_user", None)
+    if not current_user or current_user.get("role") != "admin":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Yalnızca admin erişebilir.")
     JobController.apply(job_posting_id, user_id, cover_letter)
     return RedirectResponse("/applications", status_code=status.HTTP_303_SEE_OTHER)
 
 
-@router.post("/applications/{application_id}/status", summary="Başvuru durumunu güncelle",
+@router.post("/applications/{application_id}/status", summary="Başvuru durumunu güncelle (Admin)",
              status_code=status.HTTP_303_SEE_OTHER)
-def update_application_status(application_id: int, new_status: str = Form(..., alias="status")):
+def update_application_status(
+    request: Request,
+    application_id: int,
+    new_status: str = Form(..., alias="status"),
+):
+    current_user = getattr(request.state, "current_user", None)
+    if not current_user or current_user.get("role") != "admin":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Yalnızca admin erişebilir.")
     if new_status not in APPLICATION_STATUSES:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Geçersiz durum")
     if Application.patch(application_id, {"status": new_status}) is None:
@@ -142,9 +172,12 @@ def update_application_status(application_id: int, new_status: str = Form(..., a
     return RedirectResponse("/applications", status_code=status.HTTP_303_SEE_OTHER)
 
 
-@router.post("/applications/{application_id}/delete", summary="Başvuruyu sil",
+@router.post("/applications/{application_id}/delete", summary="Başvuruyu sil (Admin)",
              status_code=status.HTTP_303_SEE_OTHER)
-def delete_application(application_id: int):
+def delete_application(request: Request, application_id: int):
+    current_user = getattr(request.state, "current_user", None)
+    if not current_user or current_user.get("role") != "admin":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Yalnızca admin erişebilir.")
     if Application.delete(application_id) is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Başvuru bulunamadı")
     return RedirectResponse("/applications", status_code=status.HTTP_303_SEE_OTHER)

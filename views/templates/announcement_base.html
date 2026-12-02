@@ -489,5 +489,73 @@
         <p>İstanbul Üniversitesi • Yönetim Bilişim Sistemleri (YBS) • Alumni Tracking System</p>
     </footer>
     {% block scripts %}{% endblock %}
+    {% if request is defined and request.state.current_user is defined and request.state.current_user %}
+    <div id="aiAssistantRoot" style="position:fixed; right:20px; bottom:20px; z-index:9999; font-family:inherit;">
+        <button id="aiToggleBtn" type="button" onclick="toggleAiPanel()" style="display:flex; align-items:center; gap:8px; padding:12px 18px; border:none; border-radius:999px; background:linear-gradient(135deg, #004d34, #006847); color:#ffffff; font-weight:700; font-size:0.9rem; box-shadow:0 12px 28px rgba(0,77,52,0.32); cursor:pointer;">
+            <span>✨</span><span>AI Asistan</span>
+        </button>
+        <div id="aiPanel" style="display:none; width:340px; max-width:calc(100vw - 32px); margin-top:10px; background:#ffffff; border:1px solid #dce6e1; border-radius:18px; box-shadow:0 20px 50px rgba(0,0,0,0.22); overflow:hidden;">
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:#004d34; color:#ffffff;">
+                <strong style="font-size:0.92rem;">✨ İÜ YBS AI Asistan</strong>
+                <button type="button" onclick="toggleAiPanel()" style="background:none; border:none; color:#ffffff; font-size:1.1rem; cursor:pointer;">✕</button>
+            </div>
+            <div id="aiMessages" style="height:230px; overflow-y:auto; padding:12px; background:#f8fbf9; font-size:0.86rem; line-height:1.5; color:#162620;">
+                <div style="background:#e6f4ef; padding:8px 10px; border-radius:10px; margin-bottom:8px;">
+                    Merhaba! Açık iş ilanları, duyurular veya kariyer/başvuru süreçleri hakkında bana soru sorabilirsin.
+                </div>
+            </div>
+            <form onsubmit="askAiAssistant(event)" style="display:flex; gap:6px; padding:10px; border-top:1px solid #dce6e1; background:#ffffff;">
+                <input id="aiQuestionInput" type="text" required placeholder="Bir soru yazın..." style="flex:1; padding:8px 10px; border:1px solid #bfd2c9; border-radius:10px; font-size:0.86rem;">
+                <button id="aiSendBtn" type="submit" style="padding:8px 12px; border:none; border-radius:10px; background:#006847; color:#ffffff; font-weight:600; font-size:0.84rem; cursor:pointer;">Gönder</button>
+            </form>
+        </div>
+    </div>
+    <script>
+    function toggleAiPanel() {
+        const panel = document.getElementById('aiPanel');
+        panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+    }
+    async function askAiAssistant(e) {
+        e.preventDefault();
+        const input = document.getElementById('aiQuestionInput');
+        const box = document.getElementById('aiMessages');
+        const btn = document.getElementById('aiSendBtn');
+        const q = input.value.trim();
+        if (!q) return;
+
+        const userDiv = document.createElement('div');
+        userDiv.style.cssText = 'background:#004d34; color:#fff; padding:8px 10px; border-radius:10px; margin-bottom:8px; margin-left:24px;';
+        userDiv.textContent = q;
+        box.appendChild(userDiv);
+        input.value = '';
+        box.scrollTop = box.scrollHeight;
+
+        btn.disabled = true;
+        btn.textContent = '...';
+        try {
+            const res = await fetch('/api/ai/ask', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ question: q })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || 'Hata oluştu');
+            const botDiv = document.createElement('div');
+            botDiv.style.cssText = 'background:#e6f4ef; color:#162620; padding:8px 10px; border-radius:10px; margin-bottom:8px; margin-right:24px; white-space:pre-wrap;';
+            botDiv.textContent = data.answer;
+            box.appendChild(botDiv);
+        } catch (err) {
+            const errDiv = document.createElement('div');
+            errDiv.style.cssText = 'background:#fef2f2; color:#991b1b; padding:8px 10px; border-radius:10px; margin-bottom:8px;';
+            errDiv.textContent = 'Hata: ' + err.message;
+            box.appendChild(errDiv);
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Gönder';
+            box.scrollTop = box.scrollHeight;
+        }
+    }
+    </script>
+    {% endif %}
 </body>
 </html>

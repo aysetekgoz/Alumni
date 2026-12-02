@@ -110,6 +110,7 @@ class UserView:
     def render_login(
         request: Request,
         error: Optional[str] = None,
+        message: Optional[str] = None,
         form_data: Optional[Dict[str, Any]] = None,
         status_code: int = 200,
     ) -> HTMLResponse:
@@ -122,13 +123,59 @@ class UserView:
                 "login.html",
                 {
                     "error": error,
+                    "message": message,
                     "form_data": form_data or {},
                 },
                 status_code=status_code,
             )
 
+        msg_html = f"<p style='color:green'>{message}</p>" if message else ""
         err_html = f"<p style='color:red'>{error}</p>" if error else ""
         return HTMLResponse(
-            content=f"<h1>Giriş Yap</h1>{err_html}",
+            content=f"<h1>Giriş Yap</h1>{msg_html}{err_html}",
             status_code=status_code,
         )
+
+    @staticmethod
+    def render_forgot_password(
+        request: Request,
+        error: Optional[str] = None,
+        message: Optional[str] = None,
+        form_data: Optional[Dict[str, Any]] = None,
+        status_code: int = 200,
+    ) -> HTMLResponse:
+        """Şifremi unuttum (/forgot-password) sayfasını render eder."""
+        if HAS_JINJA and templates:
+            return templates.TemplateResponse(
+                request,
+                "forgot_password.html",
+                {
+                    "error": error,
+                    "message": message,
+                    "form_data": form_data or {},
+                },
+                status_code=status_code,
+            )
+        return HTMLResponse(content="<h1>Şifremi Unuttum</h1>", status_code=status_code)
+
+    @staticmethod
+    def render_reset_password(
+        request: Request,
+        token: str = "",
+        error: Optional[str] = None,
+        token_invalid: bool = False,
+        status_code: int = 200,
+    ) -> HTMLResponse:
+        """Yeni şifre belirleme (/reset-password) sayfasını render eder."""
+        if HAS_JINJA and templates:
+            return templates.TemplateResponse(
+                request,
+                "reset_password.html",
+                {
+                    "token": token,
+                    "error": error,
+                    "token_invalid": token_invalid,
+                },
+                status_code=status_code,
+            )
+        return HTMLResponse(content="<h1>Şifre Sıfırla</h1>", status_code=status_code)

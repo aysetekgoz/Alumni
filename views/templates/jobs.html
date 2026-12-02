@@ -13,56 +13,18 @@
 </section>
 {% endblock %}
 {% block content %}
+{% set current_user = request.state.current_user if request and request.state and request.state.current_user else None %}
 
-<div class="crud-grid">
-    <div class="form-card">
-        <h2>➕ Yeni İlan Yayınla</h2>
-        <form method="POST" action="/jobs">
-            <div class="form-grid">
-                <div class="form-group">
-                    <label for="title">Pozisyon (maks. 120 karakter) *</label>
-                    <input type="text" id="title" name="title" required maxlength="120" placeholder="Örn: Backend Developer">
-                </div>
-                <div class="form-group">
-                    <label for="company">Şirket *</label>
-                    <input type="text" id="company" name="company" required maxlength="150" placeholder="Örn: Acme A.Ş.">
-                </div>
-                <div class="form-group">
-                    <label for="city">Şehir (opsiyonel)</label>
-                    <input type="text" id="city" name="city" maxlength="150" placeholder="Örn: İstanbul veya Remote">
-                </div>
-                <div class="form-group">
-                    <label for="employment_type">Çalışma Türü</label>
-                    <select id="employment_type" name="employment_type">
-                        <option value="full_time">Tam Zamanlı</option>
-                        <option value="part_time">Yarı Zamanlı</option>
-                        <option value="internship">Staj</option>
-                        <option value="contract">Sözleşmeli</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label for="posted_by">İlanı Yayınlayan (opsiyonel)</label>
-                    <select id="posted_by" name="posted_by">
-                        <option value="">— Seçilmedi —</option>
-                        {% for u in users %}
-                        <option value="{{ u.id }}">{{ u.first_name }} {{ u.last_name }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label for="application_url">Başvuru Linki (opsiyonel)</label>
-                    <input type="url" id="application_url" name="application_url" maxlength="500" placeholder="Örn: https://kariyer.sirket.com/ilan">
-                </div>
-                <div class="form-group full">
-                    <label for="description">Açıklama (opsiyonel)</label>
-                    <textarea id="description" name="description" rows="4" placeholder="İlan detayları..."></textarea>
-                </div>
-            </div>
-            <button type="submit" class="btn-submit">İlanı Yayınla</button>
-        </form>
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; margin-bottom:1.25rem; padding:1rem 1.25rem; background:#ffffff; border:1px solid #dce6e1; border-radius:16px;">
+    <div style="color:#4a6358; font-size:0.92rem;">
+        Açık iş ve staj ilanlarını inceleyip detay sayfasından başvurabilirsiniz.
     </div>
+    {% if current_user and current_user.role in ('admin', 'staff', 'academic', 'alumni') %}
+    <a href="/my-jobs" style="padding:0.6rem 1.1rem; border-radius:10px; background:#006847; color:#ffffff; font-weight:600; font-size:0.88rem; text-decoration:none;">➕ İlan Yayınla / İlanlarım →</a>
+    {% endif %}
+</div>
 
-    <div>
+<div>
         <div class="list-header">
             <h2>📋 Açık Pozisyonlar</h2>
             <input type="text" id="searchBox" class="search-input" placeholder="🔍 Pozisyon, şirket veya şehre göre ara..." onkeyup="filterItems()">
@@ -95,10 +57,9 @@
             {% endfor %}
         </div>
         {% else %}
-        <div class="empty-state">Henüz ilan bulunmuyor. Yukarıdaki formu kullanarak ilk ilanı yayınlayabilirsiniz.</div>
+        <div class="empty-state">Henüz ilan bulunmuyor.</div>
         {% endif %}
     </div>
-</div>
 {% endblock %}
 {% block scripts %}
 <script>
