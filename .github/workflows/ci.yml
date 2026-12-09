@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  docker-gate:
+    name: Build Image & Verify /api/health
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: 1. Build the Docker image
+        run: docker build -t alumni-ci:test .
+
+      - name: 2. Start a PostgreSQL database
+        run: |
+          docker network create alumni-ci-net
+          docker run -d \
+            --name alumni-ci-db \
+            --network alumni-ci-net \
+            -e POSTGRES_USER=alumni_ci \
+            -e POSTGRES_PASSWORD=alumni_ci_pass \
+            -e POSTGRES_DB=alumni_ci_db \
+            postgres:16-alpine
+          for i in $(seq 1 30); do
+            if docker exec alumni-ci-db pg_isready -U alumni_ci -d alumni_ci_db; then
+              echo "PostgreSQL is ready."
+              break
+            fi
+            sleep 1
+          done
+
+      - name: 3. Run the image
+        run: |
+          docker run -d \
+            --name alumni-ci-web \
+            --network alumni-ci-net \
+            -p 10000:10000 \
+            -e PORT=10000 \
+            -e APP_ENV=production \
+            -e SECRET_KEY=ci-test-secret-key-1234567890 \
+            -e DATABASE_URL=postgresql://alumni_ci:alumni_ci_pass@alumni-ci-db:5432/alumni_ci_db \
+            -e ADMIN_EMAIL=admin@istanbul.edu.tr \
+            -e ADMIN_PASSWORD=AdminCiPass123 \
+            alumni-ci:test
+
+      - name: 4. Verify /api/health returns 200
+        run: |
+          for i in $(seq 1 30); do
+            STATUS=$(curl -s -o /tmp/health.json -w "%{http_code}" http://127.0.0.1:10000/api/health || true)
+            if [ "$STATUS" = "200" ]; then
+              echo "/api/health returned 200 OK:"
+              cat /tmp/health.json
+              echo ""
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "ERROR: /api/health did not return 200 within 30 seconds. Container logs:"
+          docker logs alumni-ci-web || true
+          exit 1
+
+      - name: Cleanup containers
+        if: always()
+        run: |
+          docker rm -f alumni-ci-web alumni-ci-db || true
+          docker network rm alumni-ci-net || true

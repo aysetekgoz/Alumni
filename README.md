@@ -2,6 +2,8 @@
 
 This project is an **Alumni Tracking System** developed for the Web Programming course at Istanbul University.
 
+> **🌐 Live Demo (Render + Neon PostgreSQL):** [https://alumni-tracking-brm7.onrender.com/](https://alumni-tracking-brm7.onrender.com/) · [Swagger UI (`/api/swagger`)](https://alumni-tracking-brm7.onrender.com/api/swagger) · [Health Check (`/health`)](https://alumni-tracking-brm7.onrender.com/health)
+>
 > **Documentation:** [Data Design (`ddd.md`)](ddd.md) · [Brand Guidelines (`brand.md`)](brand.md) · [Design System (`design.md`)](design.md)
 
 ## Technology Stack
@@ -318,7 +320,7 @@ Copy-Item .env.example .env
 | `DATABASE_URL` | Yes | Yes | Full PostgreSQL connection URL (on Render, use **Internal Database URL**; `postgres://` and `postgresql://` are normalized automatically) |
 | `SECRET_KEY` | Yes | Yes | Random secret key used to HMAC-sign session cookies (`alumni_user_id`) and password reset tokens |
 | `APP_ENV` | Yes | No | Environment mode (`production` in live deployment, `development` locally) |
-| `APP_BASE_URL` | Recommended | No | Public base URL without trailing slash (e.g. `https://alumni-tracking.onrender.com`) for password reset email links |
+| `APP_BASE_URL` | Recommended | No | Public base URL without trailing slash (e.g. `https://alumni-tracking-brm7.onrender.com`) for password reset email links |
 | `WEB_CONCURRENCY` | No | No | Uvicorn worker count (defaults to `1` to fit 512 MB RAM plans) |
 | `ADMIN_EMAIL` | No | No | If set together with `ADMIN_PASSWORD`, `start.sh` automatically creates/promotes this admin user on startup |
 | `ADMIN_PASSWORD` | No | Yes | Password (min 6 chars) for automatic initial admin creation |
@@ -356,13 +358,16 @@ docker compose exec web python -m database.create_admin --email admin@istanbul.e
 
 ## Deployment (Render.com + Neon PostgreSQL — Docker)
 
+* **Live URL:** [https://alumni-tracking-brm7.onrender.com/](https://alumni-tracking-brm7.onrender.com/)
+
 The repository is production-ready for **Render.com (Free Plan, Docker Runtime)** paired with **Neon Serverless PostgreSQL (Free Plan, no 30-day expiration)**:
 
-### Production Files
+### Production & CI/CD Files
+* **`.github/workflows/ci.yml`**: GitHub Actions CI gate (`timeout-minutes: 10`) — on every push/PR to `main`, builds the Docker image, starts a test PostgreSQL 16 container, runs the container (executing Alembic migrations), and verifies `GET /api/health` returns `200`.
 * **`Dockerfile`**: Pinned `python:3.12-slim` image with cached dependency installation, non-root `appuser`, built-in Python `/health` `HEALTHCHECK`, and no `--reload`.
 * **`start.sh`**: Container entrypoint script — automatically runs `alembic upgrade head`, optionally bootstraps the initial admin user (`ADMIN_EMAIL` + `ADMIN_PASSWORD`), and starts Uvicorn with `exec` on `0.0.0.0:${PORT:-8000}` (`--workers 1 --proxy-headers --forwarded-allow-ips="*"`).
-* **`.dockerignore`**: Excludes `.env`, `.git`, virtual environments, local logs, Postman files, and Compose/Markdown files from the image.
-* **`render.yaml`**: Optional Render Blueprint defining the Free Docker Web Service (`alumni-tracking`) in `frankfurt`.
+* **`.dockerignore`**: Excludes `.env`, `.git`, `.github`, virtual environments, local logs, Postman files, and Compose/Markdown files from the image.
+* **`render.yaml`**: Render Blueprint defining the Free Docker Web Service (`alumni-tracking`) in `frankfurt` with `healthCheckPath: /api/health` and `autoDeployTrigger: checksPass` (deploys automatically only after GitHub CI passes).
 * **`database/create_admin.py`**: Idempotent CLI / startup helper to create or promote the first `admin` user.
 
 ### Step 1 — Create Free Database on Neon (`neon.tech`)

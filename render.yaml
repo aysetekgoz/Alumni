@@ -4,7 +4,8 @@ services:
     runtime: docker
     plan: free
     region: frankfurt
-    healthCheckPath: /health
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass
     envVars:
       - key: APP_ENV
         value: production
@@ -16,10 +17,14 @@ services:
         generateValue: true
       - key: APP_BASE_URL
         sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
       - key: MAIL_HOST
         value: live.smtp.mailtrap.io
       - key: MAIL_PORT
-        value: "587"
+        value: "2525"
       - key: MAIL_USERNAME
         sync: false
       - key: MAIL_PASSWORD

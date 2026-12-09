@@ -1,3 +1,4 @@
+
 """
 İlk admin kullanıcısını oluşturma aracı (CLI veya başlangıç ortam değişkenleriyle).
 
@@ -29,7 +30,7 @@ def ensure_admin(
     existing = User.get_by_email(clean_email)
     if existing:
         updated = User.patch(existing["id"], {"role": "admin", "is_active": True}) or existing
-        if update_password:
+        if update_password or not User.get_password_hash(existing["id"]):
             User.update_password(existing["id"], password)
         print(f"[create_admin] Mevcut kullanıcı admin olarak doğrulandı: {clean_email} (id={updated['id']})")
         return updated
@@ -54,6 +55,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="İlk admin hesabını oluştur veya yetkilendir.")
     parser.add_argument("--email", default=os.getenv("ADMIN_EMAIL", ""))
     parser.add_argument("--password", default=os.getenv("ADMIN_PASSWORD", ""))
+    parser.add_argument("--name", default="", help="Tam ad soyad (örn. 'Ayşe Saliha Tekgöz')")
     parser.add_argument("--first-name", default=os.getenv("ADMIN_FIRST_NAME", "Sistem"))
     parser.add_argument("--last-name", default=os.getenv("ADMIN_LAST_NAME", "Yöneticisi"))
     parser.add_argument(
@@ -74,11 +76,18 @@ def main() -> int:
         )
         return 1
 
+    first_name = args.first_name
+    last_name = args.last_name
+    if args.name.strip():
+        parts = args.name.strip().rsplit(" ", 1)
+        first_name = parts[0]
+        last_name = parts[1] if len(parts) > 1 else "Yöneticisi"
+
     ensure_admin(
         email=args.email,
         password=args.password,
-        first_name=args.first_name,
-        last_name=args.last_name,
+        first_name=first_name,
+        last_name=last_name,
         department=args.department,
         update_password=args.update_password,
     )
