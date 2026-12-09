@@ -313,33 +313,75 @@ Secret configuration is stored in `.env` (ignored by Git via `.gitignore`), with
 Copy-Item .env.example .env
 ```
 
-| Variable | Description |
-| :--- | :--- |
-| `POSTGRES_USER` | PostgreSQL username |
-| `POSTGRES_PASSWORD` | PostgreSQL password |
-| `POSTGRES_DB` | Database name |
-| `MAIL_HOST` | Outgoing SMTP host (e.g. `sandbox.smtp.mailtrap.io`) |
-| `MAIL_PORT` | Outgoing SMTP port (e.g. `2525` or `587`) |
-| `MAIL_USERNAME` | Mailtrap inbox SMTP username |
-| `MAIL_PASSWORD` | Mailtrap inbox SMTP password |
-| `MAIL_FROM` | Default sender email address |
-| `MAIL_REDIRECT` | Optional development catch-all address to redirect all outgoing emails |
-| `GEMINI_API_KEY` | Google Gemini API key (stored only in `.env`, ignored by Git) |
-| `GEMINI_MODEL` | Gemini model name (e.g. `gemini-3.5-flash-lite`) |
+| Variable | Required (Prod) | Secret | Description |
+| :--- | :--- | :--- | :--- |
+| `DATABASE_URL` | Yes | Yes | Full PostgreSQL connection URL (on Render, use **Internal Database URL**; `postgres://` and `postgresql://` are normalized automatically) |
+| `SECRET_KEY` | Yes | Yes | Random secret key used to HMAC-sign session cookies (`alumni_user_id`) and password reset tokens |
+| `APP_ENV` | Yes | No | Environment mode (`production` in live deployment, `development` locally) |
+| `APP_BASE_URL` | Recommended | No | Public base URL without trailing slash (e.g. `https://alumni-tracking.onrender.com`) for password reset email links |
+| `WEB_CONCURRENCY` | No | No | Uvicorn worker count (defaults to `1` to fit 512 MB RAM plans) |
+| `ADMIN_EMAIL` | No | No | If set together with `ADMIN_PASSWORD`, `start.sh` automatically creates/promotes this admin user on startup |
+| `ADMIN_PASSWORD` | No | Yes | Password (min 6 chars) for automatic initial admin creation |
+| `POSTGRES_USER` | Local only | No | Local `docker-compose.yml` PostgreSQL username |
+| `POSTGRES_PASSWORD` | Local only | Yes | Local `docker-compose.yml` PostgreSQL password (use alphanumeric chars if embedded in URLs) |
+| `POSTGRES_DB` | Local only | No | Local `docker-compose.yml` database name |
+| `MAIL_HOST` | Yes (for mail) | No | Outgoing SMTP host (e.g. `live.smtp.mailtrap.io` or `sandbox.smtp.mailtrap.io`) |
+| `MAIL_PORT` | Yes (for mail) | No | Outgoing SMTP port (`587` or `2525`) |
+| `MAIL_USERNAME` | Yes (for mail) | No | Mailtrap SMTP username (e.g. `api`) |
+| `MAIL_PASSWORD` | Yes (for mail) | Yes | Mailtrap SMTP password / API token |
+| `MAIL_FROM` | Yes (for mail) | No | Default sender email address |
+| `MAIL_REDIRECT` | No | No | Optional development catch-all address to redirect all outgoing emails |
+| `GEMINI_API_KEY` | Yes (for AI) | Yes | Google Gemini API key (stored only in `.env` / platform secrets, ignored by Git) |
+| `GEMINI_MODEL` | No | No | Gemini model name (e.g. `gemini-2.5-flash`) |
 
 ---
 
-## Running the Project
+## Running the Project Locally
 
-Start the web application and PostgreSQL database with Docker Compose:
+Start the web application (with hot-reload) and PostgreSQL database with Docker Compose:
 
 ```powershell
-docker compose up -d
+docker compose up -d --build
 docker compose exec web alembic upgrade head
 ```
 
-Optionally seed the database with sample data:
+Optionally seed the database with sample data or create an admin user:
 
 ```powershell
 docker compose exec web python -m database.seed --reset --seed 42
+docker compose exec web python -m database.create_admin --email admin@istanbul.edu.tr --password ChangeMe123
 ```
+
+---
+
+## Deployment (Render.com + Neon PostgreSQL — Docker)
+
+The repository is production-ready for **Render.com (Free Plan, Docker Runtime)** paired with **Neon Serverless PostgreSQL (Free Plan, no 30-day expiration)**:
+
+### Production Files
+* **`Dockerfile`**: Pinned `python:3.12-slim` image with cached dependency installation, non-root `appuser`, built-in Python `/health` `HEALTHCHECK`, and no `--reload`.
+* **`start.sh`**: Container entrypoint script — automatically runs `alembic upgrade head`, optionally bootstraps the initial admin user (`ADMIN_EMAIL` + `ADMIN_PASSWORD`), and starts Uvicorn with `exec` on `0.0.0.0:${PORT:-8000}` (`--workers 1 --proxy-headers --forwarded-allow-ips="*"`).
+* **`.dockerignore`**: Excludes `.env`, `.git`, virtual environments, local logs, Postman files, and Compose/Markdown files from the image.
+* **`render.yaml`**: Optional Render Blueprint defining the Free Docker Web Service (`alumni-tracking`) in `frankfurt`.
+* **`database/create_admin.py`**: Idempotent CLI / startup helper to create or promote the first `admin` user.
+
+### Step 1 — Create Free Database on Neon (`neon.tech`)
+1. Sign in at https://neon.tech with GitHub and click **New Project**.
+2. Set **Postgres version** to `16` (or `17`) and **Region** to **`AWS Europe (Frankfurt) — eu-central-1`**.
+3. Click **Connect**, select **Connection string**, and copy the `postgresql://...?sslmode=require` URL.
+
+### Step 2 — Deploy Docker Web Service on Render (`render.com`)
+* **Option A — One-Click Blueprint (`render.yaml`):** In Render Dashboard, click **New + → Blueprint**, connect your GitHub repository, and paste your Neon `DATABASE_URL` along with `APP_BASE_URL`, `MAIL_*`, and `GEMINI_API_KEY`.
+* **Option B — Manual Web Service:**
+  1. Click **New + → Web Service** → connect your GitHub repository → select **Language: `Docker`**, branch **`main`**, region **`Frankfurt (EU Central)`**, plan **`Free`**.
+  2. Under **Advanced**, set **Health Check Path** to `/health` (or `/api/health`). Leave **Docker Command** empty (`Dockerfile` runs `/app/start.sh` automatically).
+  3. Add the environment variables from the table above (`DATABASE_URL` = Neon URL, `SECRET_KEY`, `APP_ENV=production`, `APP_BASE_URL`, `MAIL_*`, `GEMINI_*`, and optionally `ADMIN_EMAIL` + `ADMIN_PASSWORD`).
+
+### Seeding Sample Data Against Neon
+* **Migrations** run automatically on every container start via `start.sh`.
+* **Initial Admin** is created automatically on startup if `ADMIN_EMAIL` and `ADMIN_PASSWORD` environment variables are set.
+* **Sample Data (Optional):** Run the seeder once from your local machine using your Neon connection string:
+  ```powershell
+  $env:DATABASE_URL="postgresql://...?sslmode=require"   # Neon Connection String
+  python -m database.seed --seed 42
+  ```

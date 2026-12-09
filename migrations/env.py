@@ -4,6 +4,7 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import create_engine, pool
 
+from database.session import normalize_database_url
 from database.tables import Base
 
 config = context.config
@@ -17,7 +18,7 @@ def get_url() -> str:
     url = os.environ.get("DATABASE_URL")
     if not url:
         raise RuntimeError("DATABASE_URL ortam değişkeni tanımlı değil")
-    return url
+    return normalize_database_url(url)
 
 
 def run_migrations_offline() -> None:

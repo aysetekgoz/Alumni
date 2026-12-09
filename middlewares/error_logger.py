@@ -1,4 +1,5 @@
 import os
+import sys
 from datetime import datetime
 from typing import Optional
 
@@ -20,12 +21,15 @@ def write_error_log(
     [YYYY-MM-DD HH:MM:SS] [ERROR <status_code>] <METHOD> <path> | Reason: <reason>
     (Varsa traceback detayları alt satırlara eklenir)
     """
-    os.makedirs(LOGS_DIR, exist_ok=True)
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     log_entry = f"[{timestamp}] [HTTP {status_code}] {method} {path} | Reason: {reason}\n"
     if traceback_str:
         log_entry += f"{traceback_str.rstrip()}\n"
         log_entry += "-" * 80 + "\n"
 
-    with open(ERROR_LOG_FILE, "a", encoding="utf-8") as f:
-        f.write(log_entry)
+    try:
+        os.makedirs(LOGS_DIR, exist_ok=True)
+        with open(ERROR_LOG_FILE, "a", encoding="utf-8") as f:
+            f.write(log_entry)
+    except OSError:
+        sys.stderr.write(log_entry)

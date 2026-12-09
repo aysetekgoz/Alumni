@@ -8,6 +8,11 @@ from urllib.parse import parse_qs, quote
 from fastapi import APIRouter, BackgroundTasks, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 
+from middlewares.auth_middleware import (
+    get_app_secret,
+    is_secure_request,
+    sign_session_user_id,
+)
 from models.user import User
 from services import send_password_reset_email_safe, send_welcome_email_safe
 from views import UserView
@@ -16,11 +21,10 @@ router = APIRouter(tags=["Auth"])
 
 ALLOWED_REGISTER_ROLES = ("alumni", "student", "academic", "staff", "admin")
 RESET_TOKEN_TTL_SECONDS = 1800  # 30 minutes
-_RESET_APP_SECRET = os.getenv("SECRET_KEY", "iu-ybs-alumni-reset-secret")
 
 
 def _sign_reset_payload(user_id: int, expires_at: int, password_hash: str) -> str:
-    secret = f"{_RESET_APP_SECRET}:{password_hash}".encode("utf-8")
+    secret = f"{get_app_secret()}:{password_hash}".encode("utf-8")
     payload = f"{user_id}:{expires_at}".encode("utf-8")
     return hmac.new(secret, payload, hashlib.sha256).hexdigest()
 
@@ -191,7 +195,13 @@ async def submit_register(request: Request, background_tasks: BackgroundTasks):
     )
 
     response = RedirectResponse(url="/home", status_code=status.HTTP_303_SEE_OTHER)
-    response.set_cookie(key="alumni_user_id", value=str(created["id"]), httponly=True, samesite="lax")
+    response.set_cookie(
+        key="alumni_user_id",
+        value=sign_session_user_id(created["id"]),
+        httponly=True,
+        samesite="lax",
+        secure=is_secure_request(request),
+    )
     return response
 
 
@@ -246,7 +256,13 @@ async def submit_login(request: Request):
         )
 
     response = RedirectResponse(url="/home", status_code=status.HTTP_303_SEE_OTHER)
-    response.set_cookie(key="alumni_user_id", value=str(user["id"]), httponly=True, samesite="lax")
+    response.set_cookie(
+        key="alumni_user_id",
+        value=sign_session_user_id(user["id"]),
+        httponly=True,
+        samesite="lax",
+        secure=is_secure_request(request),
+    )
     return response
 
 
@@ -296,7 +312,8 @@ async def submit_forgot_password(request: Request, background_tasks: BackgroundT
     user = User.get_by_email(email)
     if user:
         token = _create_reset_token(user["id"])
-        base_url = str(request.base_url).rstrip("/")
+        configured_base = os.getenv("APP_BASE_URL", "").strip().rstrip("/")
+        base_url = configured_base or str(request.base_url).rstrip("/")
         reset_url = f"{base_url}/reset-password?token={quote(token)}"
         full_name = f"{user['first_name']} {user['last_name']}".strip()
         background_tasks.add_task(send_password_reset_email_safe, email, full_name, reset_url)

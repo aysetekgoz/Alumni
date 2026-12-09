@@ -1,3 +1,7 @@
+import hashlib
+import hmac
+import logging
+import os
 from typing import Callable, Optional
 
 from fastapi import Request, Response, status
@@ -5,6 +9,60 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from models.user import User
+
+logger = logging.getLogger(__name__)
+_DEV_FALLBACK_SECRET = "iu-ybs-alumni-dev-secret"
+
+
+def is_production() -> bool:
+    return os.getenv("APP_ENV", "").strip().lower() == "production"
+
+
+def get_app_secret() -> str:
+    secret = os.getenv("SECRET_KEY", "").strip()
+    if secret:
+        return secret
+    if is_production():
+        logger.warning("SECRET_KEY ortam değişkeni tanımlı değil! Üretimde mutlaka güçlü bir SECRET_KEY ayarlayın.")
+    return _DEV_FALLBACK_SECRET
+
+
+def is_secure_request(request: Request) -> bool:
+    if is_production() or request.url.scheme == "https":
+        return True
+    forwarded_proto = request.headers.get("x-forwarded-proto", "")
+    return forwarded_proto.split(",")[0].strip().lower() == "https"
+
+
+def sign_session_user_id(user_id: int) -> str:
+    payload = str(user_id)
+    sig = hmac.new(
+        f"session:{get_app_secret()}".encode("utf-8"),
+        payload.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+    return f"{payload}.{sig}"
+
+
+def verify_session_user_id(cookie_val: Optional[str]) -> Optional[int]:
+    if not cookie_val:
+        return None
+    if "." in cookie_val:
+        user_id_str, sig = cookie_val.split(".", 1)
+        if not user_id_str.isdigit():
+            return None
+        expected = hmac.new(
+            f"session:{get_app_secret()}".encode("utf-8"),
+            user_id_str.encode("utf-8"),
+            hashlib.sha256,
+        ).hexdigest()
+        if hmac.compare_digest(sig, expected):
+            return int(user_id_str)
+        return None
+    # Yerel geliştirmede mevcut imzasız çerezleri kırmamak için yalnızca prod dışında kabul et
+    if not is_production() and cookie_val.isdigit():
+        return int(cookie_val)
+    return None
 
 
 class AuthMiddleware(BaseHTTPMiddleware):
@@ -25,6 +83,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
         "/forgot-password",
         "/reset-password",
         "/404",
+        "/health",
         "/api/health",
         "/api/swagger",
         "/docs",
@@ -41,10 +100,13 @@ class AuthMiddleware(BaseHTTPMiddleware):
 
     @staticmethod
     def _resolve_user(request: Request) -> Optional[dict]:
-        user_id_raw = request.cookies.get("alumni_user_id")
-        if not user_id_raw or not user_id_raw.isdigit():
+        user_id = verify_session_user_id(request.cookies.get("alumni_user_id"))
+        if user_id is None:
             return None
-        return User.get_by_id(int(user_id_raw))
+        user = User.get_by_id(user_id)
+        if not user or not user.get("is_active", True):
+            return None
+        return user
 
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
         path = request.url.path

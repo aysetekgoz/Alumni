@@ -1,12 +1,27 @@
-__pycache__
-*.pyc
-*.pyo
-*.pyd
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Environments & secrets
 .env
-.venv
+.env.*
+!.env.example
+.venv/
 env/
 venv/
-.git
+ENV/
+
+# Git & IDE
+.git/
 .gitignore
-.vscode
-.idea
+.vscode/
+.idea/
+
+# Local logs, Postman & docs/compose files
+logs/*
+.postman/
+postman/
+docker-compose*.yml
+render.yaml
+*.md
